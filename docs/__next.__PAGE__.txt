@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[22789,["/GoGame-Philosophy/_next/static/chunks/0os4r2b_q-rny.js"],"ClientPageRoot"]
-3:I[31713,["/GoGame-Philosophy/_next/static/chunks/0os4r2b_q-rny.js","/GoGame-Philosophy/_next/static/chunks/13gw3r2.7n6pd.js"],"default"]
+3:I[31713,["/GoGame-Philosophy/_next/static/chunks/0os4r2b_q-rny.js","/GoGame-Philosophy/_next/static/chunks/0un957omszf2m.js"],"default"]
 6:I[84080,["/GoGame-Philosophy/_next/static/chunks/0os4r2b_q-rny.js"],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/GoGame-Philosophy/_next/static/chunks/13gw3r2.7n6pd.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ioJeCT4oDdYFvOsErUDxn"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/GoGame-Philosophy/_next/static/chunks/0un957omszf2m.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"R7uzSLN8IMlS86m0YDdw7"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null

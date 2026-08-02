@@ -1,2 +1,2 @@
-:HL["/GoGame-Philosophy/_next/static/chunks/0pmdzh4amel2s.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"ioJeCT4oDdYFvOsErUDxn"}
+:HL["/GoGame-Philosophy/_next/static/chunks/08kksp0nld9fl.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"R7uzSLN8IMlS86m0YDdw7"}
