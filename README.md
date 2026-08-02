@@ -1,2 +1,5 @@
-# GoGame-Philosophy
-Философская веб-игра GoGame Philosophy
+# GoGame Philosophy
+
+Репозиторий будущей веб-игры.
+
+Текущая версия запускается открытием `index.html` в браузере.
