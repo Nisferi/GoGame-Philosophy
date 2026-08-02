@@ -7,6 +7,8 @@ test("ships the GoGame Philosophy experience", async () => {
   );
   assert.match(page, /GoGame Philosophy/);
   assert.match(page, /attemptMove/);
+  assert.match(page, /boardVariants/);
+  assert.match(page, /19/);
   assert.match(page, /data-pressure/);
   assert.match(page, /Шахр-и Сохта/);
 });

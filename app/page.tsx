@@ -5,11 +5,22 @@ import { useEffect, useMemo, useState } from "react";
 type Stone = 0 | 1 | 2;
 type Coord = [number, number];
 type Pressure = "calm" | "tense" | "critical";
+type BoardSize = 9 | 13 | 19;
 
-const SIZE = 9;
-const EMPTY_BOARD: Stone[][] = Array.from({ length: SIZE }, () =>
-  Array<Stone>(SIZE).fill(0),
-);
+const boardVariants: Array<{
+  size: BoardSize;
+  name: string;
+  tempo: string;
+  description: string;
+}> = [
+  { size: 9, name: "Сад камней", tempo: "5–10 минут", description: "Быстрая схватка и ясные формы" },
+  { size: 13, name: "Путь стратега", tempo: "15–30 минут", description: "Баланс тактики и территории" },
+  { size: 19, name: "Небо и земля", tempo: "45–90 минут", description: "Классическая глубина Go" },
+];
+
+function createBoard(size: number): Stone[][] {
+  return Array.from({ length: size }, () => Array<Stone>(size).fill(0));
+}
 
 const quotes = {
   opening: {
@@ -65,13 +76,14 @@ const skins = [
   },
 ];
 
-function neighbors(row: number, col: number): Coord[] {
+function neighbors(board: Stone[][], row: number, col: number): Coord[] {
+  const size = board.length;
   return [
     [row - 1, col],
     [row + 1, col],
     [row, col - 1],
     [row, col + 1],
-  ].filter(([r, c]) => r >= 0 && r < SIZE && c >= 0 && c < SIZE) as Coord[];
+  ].filter(([r, c]) => r >= 0 && r < size && c >= 0 && c < size) as Coord[];
 }
 
 function groupAt(board: Stone[][], row: number, col: number) {
@@ -88,7 +100,7 @@ function groupAt(board: Stone[][], row: number, col: number) {
     seen.add(key);
     group.push([r, c]);
 
-    for (const [nr, nc] of neighbors(r, c)) {
+    for (const [nr, nc] of neighbors(board, r, c)) {
       if (board[nr][nc] === 0) liberties.add(`${nr}:${nc}`);
       if (board[nr][nc] === color && !seen.has(`${nr}:${nc}`)) {
         stack.push([nr, nc]);
@@ -115,7 +127,7 @@ function attemptMove(
   const opponent: Stone = color === 1 ? 2 : 1;
   let captured = 0;
 
-  for (const [nr, nc] of neighbors(row, col)) {
+  for (const [nr, nc] of neighbors(board, row, col)) {
     if (board[nr][nc] !== opponent) continue;
     const enemy = groupAt(board, nr, nc);
     if (enemy.liberties.size === 0) {
@@ -131,13 +143,15 @@ function attemptMove(
 }
 
 function chooseAiMove(board: Stone[][], history: string[]) {
+  const size = board.length;
   const candidates: Array<{ row: number; col: number; score: number }> = [];
-  for (let row = 0; row < SIZE; row++) {
-    for (let col = 0; col < SIZE; col++) {
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
       const result = attemptMove(board, row, col, 2, history);
       if (!result) continue;
-      const center = 8 - (Math.abs(row - 4) + Math.abs(col - 4));
-      const contact = neighbors(row, col).filter(
+      const middle = (size - 1) / 2;
+      const center = size - (Math.abs(row - middle) + Math.abs(col - middle));
+      const contact = neighbors(board, row, col).filter(
         ([r, c]) => board[r][c] !== 0,
       ).length;
       candidates.push({
@@ -162,8 +176,9 @@ function stoneCounts(board: Stone[][]) {
 }
 
 export default function Home() {
-  const [board, setBoard] = useState<Stone[][]>(EMPTY_BOARD);
-  const [history, setHistory] = useState<string[]>([serialize(EMPTY_BOARD)]);
+  const [size, setSize] = useState<BoardSize>(9);
+  const [board, setBoard] = useState<Stone[][]>(() => createBoard(9));
+  const [history, setHistory] = useState<string[]>(() => [serialize(createBoard(9))]);
   const [turn, setTurn] = useState<Stone>(1);
   const [captures, setCaptures] = useState({ black: 0, white: 0 });
   const [passes, setPasses] = useState(0);
@@ -258,9 +273,11 @@ export default function Home() {
     setMessage("Вы пасовали. Соперник размышляет…");
   }
 
-  function restart() {
-    setBoard(EMPTY_BOARD.map((line) => [...line]));
-    setHistory([serialize(EMPTY_BOARD)]);
+  function restart(nextSize: BoardSize = size) {
+    const empty = createBoard(nextSize);
+    setSize(nextSize);
+    setBoard(empty);
+    setHistory([serialize(empty)]);
     setTurn(1);
     setCaptures({ black: 0, white: 0 });
     setPasses(0);
@@ -271,22 +288,40 @@ export default function Home() {
     setDemoPressure(null);
   }
 
+  const starCoordinates =
+    size === 9 ? [2, 4, 6] : size === 13 ? [3, 6, 9] : [3, 9, 15];
+
   return (
-    <main className="game" data-skin={skin} data-pressure={pressure}>
+    <main className="game" data-skin={skin} data-pressure={pressure} data-size={size}>
       <div className="ambient" aria-hidden="true" />
       <header className="topbar">
         <a className="brand" href="#top" aria-label="GoGame Philosophy — главная">
           <span className="brand-mark">吾</span>
           <span><b>GoGame</b><small>PHILOSOPHY</small></span>
         </a>
-        <div className="mode-pill"><span /> Живая партия · 9×9</div>
-        <button className="quiet-button" type="button" onClick={restart}>Новая партия</button>
+        <div className="mode-pill"><span /> Живая партия · {size}×{size}</div>
+        <button className="quiet-button" type="button" onClick={() => restart()}>Новая партия</button>
       </header>
 
       <section className="hero" id="top">
         <div className="eyebrow">Игра как зеркало выбора</div>
         <h1>Каждый камень<br /><em>оставляет след.</em></h1>
         <p>Сыграйте короткую партию Go против Хранителя. Доска запоминает давление, а философия отвечает на переломные ходы.</p>
+      </section>
+
+      <section className="field-selector" aria-label="Выбор размера доски">
+        {boardVariants.map((variant) => (
+          <button
+            type="button"
+            key={variant.size}
+            className={size === variant.size ? "active" : ""}
+            onClick={() => restart(variant.size)}
+          >
+            <span className="field-size">{variant.size}×{variant.size}</span>
+            <span><b>{variant.name}</b><small>{variant.description}</small></span>
+            <em>{variant.tempo}</em>
+          </button>
+        ))}
       </section>
 
       <section className="arena" aria-label="Игровая арена">
@@ -313,10 +348,15 @@ export default function Home() {
             <div className="blood" aria-hidden="true">
               <i className="drop d1" /><i className="drop d2" /><i className="drop d3" /><i className="drop d4" />
             </div>
-            <div className="board" role="grid" aria-label="Доска Go 9 на 9">
+            <div
+              className="board"
+              role="grid"
+              aria-label={`Доска Go ${size} на ${size}`}
+              style={{ "--board-size": size } as React.CSSProperties}
+            >
               {board.map((line, row) =>
                 line.map((stone, col) => {
-                  const isStar = [2, 4, 6].includes(row) && [2, 4, 6].includes(col);
+                  const isStar = starCoordinates.includes(row) && starCoordinates.includes(col);
                   const isLast = lastMove?.[0] === row && lastMove?.[1] === col;
                   return (
                     <button
@@ -326,7 +366,7 @@ export default function Home() {
                       key={`${row}-${col}`}
                       onClick={() => play(row, col)}
                       disabled={turn !== 1 || gameOver || stone !== 0}
-                      aria-label={`${String.fromCharCode(65 + col)}${SIZE - row}${stone === 1 ? ", чёрный камень" : stone === 2 ? ", белый камень" : ", свободно"}`}
+                      aria-label={`${String.fromCharCode(65 + col)}${size - row}${stone === 1 ? ", чёрный камень" : stone === 2 ? ", белый камень" : ", свободно"}`}
                     >
                       {isStar && stone === 0 && <span className="star" />}
                       {stone !== 0 && <span className={`stone ${stone === 1 ? "black" : "white"}`}>{isLast && <i />}</span>}
@@ -404,7 +444,7 @@ export default function Home() {
 
       <footer>
         <span>GO GAME PHILOSOPHY · ПРОТОТИП I</span>
-        <span>Go 9×9 · Шахр-и Сохта — следующий режим</span>
+        <span>Go 9×9 · 13×13 · 19×19 · Шахр-и Сохта — следующий режим</span>
       </footer>
     </main>
   );
