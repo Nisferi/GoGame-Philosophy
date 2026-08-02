@@ -14,4 +14,7 @@ test("ships the GoGame Philosophy experience", async () => {
   assert.match(page, /Главное меню/);
   assert.match(page, /Локальная партия/);
   assert.match(page, /areaScore/);
+  assert.match(page, /Включить музыку/);
+  assert.match(page, /Ассирия/);
+  assert.match(page, /civilizations-atlas\.png/);
 });

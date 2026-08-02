@@ -1,12 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Stone = 0 | 1 | 2;
 type Coord = [number, number];
 type Pressure = "calm" | "tense" | "critical";
 type BoardSize = 9 | 13 | 19;
 type Format = "ai" | "local";
+type ThemeId = "china" | "egypt" | "assyria" | "greece" | "persia";
+
+const themes: Array<{ id: ThemeId; name: string; subtitle: string; symbol: string; position: string }> = [
+  { id: "china", name: "Китай", subtitle: "Туман, тушь и киноварь", symbol: "山", position: "0%" },
+  { id: "egypt", name: "Египет", subtitle: "Песок, лазурь и солнечное золото", symbol: "𓂀", position: "25%" },
+  { id: "assyria", name: "Ассирия", subtitle: "Базальт, клинопись и царская бронза", symbol: "𒀭", position: "50%" },
+  { id: "greece", name: "Греция", subtitle: "Мрамор, олива и лунный свет", symbol: "Ω", position: "75%" },
+  { id: "persia", name: "Персия", subtitle: "Лазурные своды и огонь дворца", symbol: "𐎧", position: "100%" },
+];
+
+const themeScales: Record<ThemeId, number[]> = {
+  china: [220, 247, 294, 330, 392],
+  egypt: [196, 233, 262, 311, 349],
+  assyria: [174, 207, 233, 277, 311],
+  greece: [220, 247, 277, 330, 370],
+  persia: [196, 233, 262, 294, 349],
+};
 
 const boardVariants = [
   { size: 9 as BoardSize, name: "Сад камней", tempo: "5–10 минут", description: "Быстрая схватка и ясные формы" },
@@ -107,6 +124,10 @@ export default function Home() {
   const [board, setBoard] = useState<Stone[][]>(() => createBoard(9)), [history, setHistory] = useState<string[]>(() => [serialize(createBoard(9))]);
   const [turn, setTurn] = useState<Stone>(1), [captures, setCaptures] = useState({ black: 0, white: 0 }), [passes, setPasses] = useState(0), [gameOver, setGameOver] = useState(false), [lastMove, setLastMove] = useState<Coord | null>(null);
   const [message, setMessage] = useState("Ваш ход. Чёрные начинают."), [quote, setQuote] = useState(quotes.opening), [skin, setSkin] = useState("bronze"), [demoPressure, setDemoPressure] = useState<Pressure | null>(null);
+  const [theme, setTheme] = useState<ThemeId>("china"), [musicOn, setMusicOn] = useState(false);
+  const audioRef = useRef<{ context: AudioContext; timer: number } | null>(null);
+  const themeRef = useRef<ThemeId>(theme);
+  themeRef.current = theme;
   const counts = useMemo(() => stoneCounts(board), [board]);
   const currentBlack = counts.black + captures.black * 2, currentWhite = counts.white + captures.white * 2 + 3.5;
   const deficit = currentWhite - currentBlack, pressure: Pressure = demoPressure ?? (deficit > 8 ? "critical" : deficit > 3 ? "tense" : "calm");
@@ -134,6 +155,51 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, [board, format, gameOver, history, passes, turn]);
   useEffect(() => { if (pressure === "critical" && !gameOver) setQuote(quotes.comeback); }, [pressure, gameOver]);
+  useEffect(() => () => {
+    if (audioRef.current) {
+      window.clearInterval(audioRef.current.timer);
+      void audioRef.current.context.close();
+    }
+  }, []);
+
+  function playAmbientNote(context: AudioContext, destination: AudioNode) {
+    const scale = themeScales[themeRef.current];
+    const frequency = scale[Math.floor(Math.random() * scale.length)] / (Math.random() > .76 ? 2 : 1);
+    const now = context.currentTime;
+    const gain = context.createGain();
+    const filter = context.createBiquadFilter();
+    const oscillator = context.createOscillator();
+    oscillator.type = themeRef.current === "china" ? "triangle" : themeRef.current === "egypt" ? "sine" : "sawtooth";
+    oscillator.frequency.setValueAtTime(frequency, now);
+    oscillator.detune.setValueAtTime((Math.random() - .5) * 8, now);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(themeRef.current === "assyria" ? 520 : 780, now);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(.035, now + .18);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + 3.8);
+    oscillator.connect(filter).connect(gain).connect(destination);
+    oscillator.start(now);
+    oscillator.stop(now + 4);
+  }
+
+  function toggleMusic() {
+    if (audioRef.current) {
+      window.clearInterval(audioRef.current.timer);
+      void audioRef.current.context.close();
+      audioRef.current = null;
+      setMusicOn(false);
+      return;
+    }
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const context = new AudioContextClass();
+    const master = context.createGain();
+    master.gain.value = .42;
+    master.connect(context.destination);
+    playAmbientNote(context, master);
+    const timer = window.setInterval(() => playAmbientNote(context, master), 2100);
+    audioRef.current = { context, timer };
+    setMusicOn(true);
+  }
 
   function play(row: number, col: number) {
     if (gameOver || (format === "ai" && turn === 2)) return;
@@ -150,9 +216,12 @@ export default function Home() {
   }
   const stars = size === 9 ? [2, 4, 6] : size === 13 ? [3, 6, 9] : [3, 9, 15];
 
-  return <main className="game" data-skin={skin} data-pressure={pressure} data-size={size}>
+  const activeTheme = themes.find((item) => item.id === theme)!;
+
+  return <main className="game" data-skin={skin} data-theme={theme} data-pressure={pressure} data-size={size}>
+    <div className="theme-backdrop" style={{ backgroundImage: 'url("civilizations-atlas.png")', backgroundPosition: `${activeTheme.position} center` }} aria-hidden="true" />
     <div className="ambient" aria-hidden="true" />
-    <header className="topbar"><a className="brand" href="#top" aria-label="GoGame Philosophy — главная"><span className="brand-mark">碁</span><span><b>GoGame</b><small>PHILOSOPHY</small></span></a><div className="mode-pill"><span /> {format === "ai" ? "Против Хранителя" : "Локальная партия"} · {size}×{size}</div><button className="quiet-button" type="button" onClick={() => setMenuOpen(true)}>Меню</button></header>
+    <header className="topbar"><a className="brand" href="#top" aria-label="GoGame Philosophy — главная"><span className="brand-mark">碁</span><span><b>GoGame</b><small>PHILOSOPHY</small></span></a><div className="mode-pill"><span /> {format === "ai" ? "Против Хранителя" : "Локальная партия"} · {size}×{size}</div><div className="topbar-actions"><button className={`music-button ${musicOn ? "active" : ""}`} type="button" onClick={toggleMusic} aria-pressed={musicOn} aria-label={musicOn ? "Выключить музыку" : "Включить музыку"}><i aria-hidden="true">{musicOn ? "♫" : "♪"}</i><span>{musicOn ? "Музыка звучит" : "Музыка"}</span></button><button className="quiet-button" type="button" onClick={() => setMenuOpen(true)}>Меню</button></div></header>
     <section className="quote-top" aria-live="polite"><span>Слово эпохи</span><blockquote>«{quote.text}»</blockquote><small>{quote.author} · {quote.culture}</small></section>
     <section className="hero" id="top"><div className="eyebrow">Игра как зеркало выбора</div><h1>Каждый камень<br /><em>оставляет след.</em></h1><p>Выберите формат партии, размер доски и вступите в тихую стратегическую дуэль.</p></section>
     <section className="field-selector" aria-label="Выбор размера доски">{boardVariants.map((variant) => <button type="button" key={variant.size} className={size === variant.size ? "active" : ""} onClick={() => restart(variant.size)}><span className="field-size">{variant.size}×{variant.size}</span><span><b>{variant.name}</b><small>{variant.description}</small></span><em>{variant.tempo}</em></button>)}</section>
@@ -162,9 +231,10 @@ export default function Home() {
       <aside className="player-card player-rival"><div className="player-heading"><div className="avatar rival">白</div><div><span>{format === "ai" ? "Хранитель эпох" : "Игрок 2"}</span><strong>Белые {format === "ai" && "· ИИ"}</strong></div></div><div className="score"><b>{currentWhite}</b><span>влияние</span></div><div className="capture-row"><span>Пленные</span><b>{captures.white}</b></div><div className="condition"><span className="condition-dot calm" />{playerName}</div></aside>
     </section>
     <section className="rules-note"><b>Правила прототипа</b><span>Захват, самоубийство и правило ко проверяются на каждом ходу. Партия заканчивается после двух пасов подряд; итог считается по площади с коми 6,5. Удаление «мёртвых» групп пока не добавлено.</span></section>
-    <section className="customizer"><div className="section-copy"><span className="eyebrow">Облик игрока</span><h2>Выберите свою эпоху</h2><p>Скин меняет материал доски, свет и характер драматических эффектов, не затрагивая правила.</p></div><div className="skin-grid">{skins.map((item) => <button type="button" className={`skin-card ${skin === item.id ? "active" : ""}`} onClick={() => setSkin(item.id)} key={item.id} style={{ "--swatch": item.color } as React.CSSProperties}><span className="skin-swatch"><i /></span><b>{item.name}</b><small>{item.subtitle}</small></button>)}</div></section>
+    <section className="theme-picker"><div className="section-copy"><span className="eyebrow">Мир вокруг доски</span><h2>Выберите цивилизацию</h2><p>Фон, свет, орнамент и музыкальный лад меняются вместе. Правила Go остаются одинаковыми.</p></div><div className="theme-grid">{themes.map((item) => <button type="button" className={`theme-card ${theme === item.id ? "active" : ""}`} onClick={() => setTheme(item.id)} key={item.id}><span className="theme-symbol">{item.symbol}</span><span><b>{item.name}</b><small>{item.subtitle}</small></span></button>)}</div></section>
+    <section className="customizer"><div className="section-copy"><span className="eyebrow">Материал доски</span><h2>Выберите свой артефакт</h2><p>Скин меняет материал доски, свет и характер драматических эффектов, не затрагивая правила.</p></div><div className="skin-grid">{skins.map((item) => <button type="button" className={`skin-card ${skin === item.id ? "active" : ""}`} onClick={() => setSkin(item.id)} key={item.id} style={{ "--swatch": item.color } as React.CSSProperties}><span className="skin-swatch"><i /></span><b>{item.name}</b><small>{item.subtitle}</small></button>)}</div></section>
     <section className="director"><div><span className="eyebrow">Режиссёр динамики</span><h2>Доска переживает партию</h2></div><div className="pressure-switch" role="group" aria-label="Предпросмотр состояния доски">{(["calm", "tense", "critical"] as Pressure[]).map((level) => <button type="button" key={level} className={pressure === level ? "active" : ""} onClick={() => setDemoPressure(level)}>{level === "calm" ? "Равновесие" : level === "tense" ? "Давление" : "На грани"}</button>)}</div><p className="director-note">При отставании проявляются трещины. В критической позиции — стилизованные киноварные капли и пульсирующий свет; они не закрывают доску и отключаются системным режимом снижения движения.</p></section>
     <footer><span>GO GAME PHILOSOPHY · ПРОТОТИП I</span><span>Go 9×9 · 13×13 · 19×19 · Шахр-и Сохта — следующий режим</span></footer>
-    {menuOpen && <div className="menu-backdrop" role="dialog" aria-modal="true" aria-label="Главное меню"><section className="game-menu"><button className="menu-close" type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню">×</button><span className="eyebrow">Главное меню</span><h2>Выберите путь</h2><div className="menu-group"><span>Игра</span><div className="menu-options"><button type="button" className="selected"><b>Go</b><small>Стратегия камней и территории</small></button><button type="button" disabled><b>Шахр-и Сохта</b><small>Скоро: археологическая стратегия</small></button></div></div><div className="menu-group"><span>Формат</span><div className="menu-options"><button type="button" className={format === "ai" ? "selected" : ""} onClick={() => setFormat("ai")}><b>Против Хранителя</b><small>Быстрая партия против ИИ</small></button><button type="button" className={format === "local" ? "selected" : ""} onClick={() => setFormat("local")}><b>Локальная партия</b><small>Два игрока за одним экраном</small></button><button type="button" disabled><b>Онлайн-мультиплеер</b><small>Скоро в Telegram-боте</small></button></div></div><div className="menu-group"><span>Доска</span><div className="size-options">{boardVariants.map((item) => <button key={item.size} type="button" className={size === item.size ? "selected" : ""} onClick={() => setSize(item.size)}>{item.size}×{item.size}<small>{item.tempo}</small></button>)}</div></div><button className="start-game" type="button" onClick={() => { restart(size, format); setMenuOpen(false); }}>Начать партию</button></section></div>}
+    {menuOpen && <div className="menu-backdrop" role="dialog" aria-modal="true" aria-label="Главное меню"><section className="game-menu"><button className="menu-close" type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню">×</button><span className="eyebrow">Главное меню</span><h2>Выберите путь</h2><div className="menu-group"><span>Игра</span><div className="menu-options"><button type="button" className="selected"><b>Go</b><small>Стратегия камней и территории</small></button><button type="button" disabled><b>Шахр-и Сохта</b><small>Скоро: археологическая стратегия</small></button></div></div><div className="menu-group"><span>Формат</span><div className="menu-options"><button type="button" className={format === "ai" ? "selected" : ""} onClick={() => setFormat("ai")}><b>Против Хранителя</b><small>Быстрая партия против ИИ</small></button><button type="button" className={format === "local" ? "selected" : ""} onClick={() => setFormat("local")}><b>Локальная партия</b><small>Два игрока за одним экраном</small></button><button type="button" disabled><b>Онлайн-мультиплеер</b><small>Скоро в Telegram-боте</small></button></div></div><div className="menu-group"><span>Доска</span><div className="size-options">{boardVariants.map((item) => <button key={item.size} type="button" className={size === item.size ? "selected" : ""} onClick={() => setSize(item.size)}>{item.size}×{item.size}<small>{item.tempo}</small></button>)}</div></div><div className="menu-group"><span>Фон цивилизации</span><div className="theme-menu">{themes.map((item) => <button type="button" key={item.id} className={theme === item.id ? "selected" : ""} onClick={() => setTheme(item.id)}><i>{item.symbol}</i>{item.name}</button>)}</div></div><button className="start-game" type="button" onClick={() => { restart(size, format); setMenuOpen(false); }}>Начать партию</button></section></div>}
   </main>;
 }
